@@ -14,8 +14,6 @@ Existing code is also a source of truth. Before creating a new pattern, search f
 
 ---
 
-
-
 ## Core principles
 
 Preserve the architecture defined by this template.
@@ -39,18 +37,18 @@ Do not perform unrelated refactors while implementing a feature.
 
 The application uses:
 
-* Next.js with App Router
-* React
-* TypeScript
-* Tailwind CSS
-* shadcn/ui / Radix UI
-* TanStack Query
-* NextAuth
-* React Hook Form
-* Zod
-* Sonner
-* date-fns
-* Lucide React
+- Next.js with App Router
+- React
+- TypeScript
+- Tailwind CSS
+- shadcn/ui / Radix UI
+- TanStack Query
+- NextAuth
+- React Hook Form
+- Zod
+- Sonner
+- date-fns
+- Lucide React
 
 Check `package.json` for exact installed versions before relying on version-specific behavior.
 
@@ -98,15 +96,23 @@ Before creating a new domain, inspect existing domains.
 
 A domain may contain:
 
-* `types.ts`
-* `enums.ts`
-* `client.ts`
-* `server.ts`
-* `actions.ts`
+- `types.ts`
+- `enums.ts`
+- `client.ts`
+- `server.ts`
+- `actions.ts`
+- `routes.ts`
 
 Follow existing domain conventions instead of creating repositories, services, API folders, or alternative abstractions without need.
 
-Keep domain-specific types and behavior inside their domain whenever possible.
+Keep domains limited to API communication, API contract types, route builders,
+and helpers used directly to build, parse, or normalize requests and responses.
+
+Do not place presentation helpers, table or map transformations, formatting,
+component state, or other consumer-specific utilities inside a domain. If an
+auxiliary is used by a single route or component, keep it in a nearby
+`helpers.ts`. Move it to `src/utils` only when it is genuinely shared by
+multiple consumers.
 
 ---
 
@@ -116,8 +122,8 @@ Never call the external backend API using raw `fetch` directly from pages or com
 
 Use:
 
-* `fetchClient` for client-side requests
-* `fetchServer` for server-side requests and Server Actions
+- `fetchClient` for client-side requests
+- `fetchServer` for server-side requests and Server Actions
 
 Keep API functions inside the appropriate domain.
 
@@ -155,16 +161,28 @@ Client-side API reads should follow the project's TanStack Query conventions.
 
 ## Server Actions
 
-Mutations should follow the existing Server Action architecture.
+All mutations must follow the existing Server Action architecture.
 
-When appropriate:
+For every POST, PUT, PATCH, and DELETE:
 
-* create/update/delete functions belong in `domains/[domain]/actions.ts`
-* use the existing `useServerAction` abstraction from client components
-* reuse the project's API response/error types
-* invalidate/refetch queries using the project's TanStack Query utilities
+- create/update/delete functions belong in `domains/[domain]/actions.ts`
+- actions use `"use server"` and `fetchServer`
+- use the existing `useServerAction` abstraction from client components
+- reuse the project's API response/error types
+- invalidate/refetch queries using the project's TanStack Query utilities
+- keep the mutation hook in the form or action-owning component instead of
+  passing mutation callbacks down from list components
 
 Do not introduce a second mutation pattern without a technical reason.
+
+Reads follow a separate rule:
+
+- interactive listings use `domains/[domain]/client.ts` with `fetchClient`
+  and TanStack Query
+- use `domains/[domain]/server.ts` with `fetchServer` only when the read needs
+  to happen in a Server Component, during server rendering, or behind a
+  server-only boundary
+- list components do not own create/update/delete mutation logic
 
 ---
 
@@ -178,9 +196,9 @@ Do not create arbitrary string query keys inside components.
 
 Reuse the existing helpers for:
 
-* query keys
-* query refetch/invalidation
-* paginated lists
+- query keys
+- query refetch/invalidation
+- paginated lists
 
 Use `usePaginatedList` when the feature matches its intended pagination behavior.
 
@@ -194,11 +212,11 @@ Prefer derived state over duplicated state.
 
 Avoid `useEffect` for state synchronization when the value can be:
 
-* calculated during render
-* handled through an event
-* obtained from TanStack Query
-* handled by React Hook Form
-* represented by URL state
+- calculated during render
+- handled through an event
+- obtained from TanStack Query
+- handled by React Hook Form
+- represented by URL state
 
 Do not introduce global state for local component concerns.
 
@@ -219,6 +237,32 @@ Reuse existing form containers when applicable.
 Use Zod when schema validation is needed and consistent with the existing feature.
 
 Do not build a parallel form abstraction.
+
+Destructure React Hook Form values instead of keeping and repeatedly accessing
+the complete form object:
+
+```tsx
+const {
+  control,
+  handleSubmit,
+  formState: { isDirty, isSubmitting },
+} = useForm<UpdateEntity>({ defaultValues });
+```
+
+For edit forms:
+
+- use `isDirty` to prevent submissions when nothing changed
+- disable the submit button with `!isDirty || isSubmitting`
+- keep the Server Action integration inside the form through `useServerAction`
+
+Use object spread when the source and target structures genuinely align.
+Do not spread complete API entities into form payloads when that would include
+IDs, audit metadata, nested relations, or other non-editable fields. Extract a
+focused helper that selects editable defaults, then override only fields that
+need conversion.
+
+Move large option-building, normalization, or mapping expressions out of JSX
+and into a nearby `helpers.ts` when that improves readability or allows reuse.
 
 ---
 
@@ -250,8 +294,8 @@ Use the project's permission architecture.
 
 Use:
 
-* `CanServer` in Server Components
-* `CanClient` in Client Components
+- `CanServer` in Server Components
+- `CanClient` in Client Components
 
 When adding routes/features requiring permissions, inspect the existing permission map and enums.
 
@@ -277,8 +321,8 @@ When changing session/token fields, check the project's NextAuth type augmentati
 
 Respect the distinction between:
 
-* `(public)`
-* `(private)`
+- `(public)`
+- `(private)`
 
 Follow the existing route structure when creating list, detail, create, and update pages.
 
@@ -308,9 +352,9 @@ Use English for code identifiers.
 
 Use:
 
-* PascalCase for React components and types
-* camelCase for variables and functions
-* kebab-case for file names
+- PascalCase for React components and types
+- camelCase for variables and functions
+- kebab-case for file names
 
 Follow existing naming conventions before introducing new ones.
 
@@ -330,10 +374,10 @@ Do not fix timezone problems by manually adding or subtracting hours.
 
 Be explicit about whether a value represents:
 
-* an instant
-* a date without time
-* local time
-* UTC
+- an instant
+- a date without time
+- local time
+- UTC
 
 ---
 
@@ -394,6 +438,10 @@ Fix issues introduced by your changes.
 
 Do not modify unrelated code merely to eliminate pre-existing warnings.
 
+Do not add permanent test files unless the user explicitly requests tests.
+When temporary test code is useful for local validation, remove it before
+finishing the task.
+
 ---
 
 ## Git and scope
@@ -406,13 +454,13 @@ Keep the diff focused.
 
 Before finishing, review the diff for:
 
-* accidental modifications
-* duplicated logic
-* unused imports
-* dead code
-* debug logs
-* temporary code
-* unrelated formatting changes
+- accidental modifications
+- duplicated logic
+- unused imports
+- dead code
+- debug logs
+- temporary code
+- unrelated formatting changes
 
 ---
 
@@ -420,9 +468,9 @@ Before finishing, review the diff for:
 
 For non-trivial changes, summarize:
 
-* what changed
-* relevant architecture decisions
-* validations executed
-* any important remaining consideration
+- what changed
+- relevant architecture decisions
+- validations executed
+- any important remaining consideration
 
 Do not provide a line-by-line explanation unless requested.

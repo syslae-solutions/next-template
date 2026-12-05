@@ -117,7 +117,7 @@ src/
 │   ├── pagination/         # Componente de paginação incremental
 │   └── ui/                 # Componentes base do shadcn/ui (não editar diretamente)
 │
-├── domains/                # Lógica de negócio por domínio
+├── domains/                # Comunicação e contratos da API por domínio
 │   ├── auth/               # Login, tipos de usuário, permissões (enums)
 │   ├── events/             # Exemplo: types, client.ts, server.ts, actions.ts
 │   ├── tags/
@@ -183,27 +183,25 @@ Para adicionar novas rotas públicas, inclua-as no array `publicRoutes` de `src/
 
 ### Convenção de Páginas
 
-Cada rota de um módulo segue o padrão:
+Cada módulo concentra a página e os componentes que só ela usa. Os componentes
+são agrupados por contexto (formulário, listagem, detalhes…):
 
 ```
 app/(private)/[modulo]/
-├── (list)/
-│   ├── page.tsx                    # Listagem
-│   └── components/
-│       ├── [modulo]-list.tsx       # Componente de listagem
-│       ├── loading.tsx             # Skeleton de carregamento
-│       └── helpers.tsx             # Funções auxiliares locais
-├── [id]/
-│   ├── page.tsx                    # Detalhes
-│   ├── loading.tsx
-│   ├── components/
-│   └── update/
-│       ├── page.tsx                # Edição
-│       └── components/
-└── create/
-    ├── page.tsx                    # Criação
-    └── components/
+├── components/
+│   ├── form/
+│   │   ├── create.tsx          # Formulário de criação
+│   │   ├── update.tsx          # Formulário de edição
+│   │   └── helpers.ts          # Schema, valores padrão e tipos do formulário
+│   └── list/
+│       ├── table.tsx           # Tabela/listagem
+│       └── helpers.tsx         # Colunas, constantes e tipos da listagem
+└── page.tsx
 ```
+
+Rotas filhas (`[id]/`, `create/`, `[id]/update/`) seguem o mesmo formato: um
+`page.tsx`, um `loading.tsx` quando necessário e uma pasta `components/` própria.
+Veja as regras completas em [Organização por contexto](#organização-por-contexto).
 
 ---
 
@@ -247,6 +245,19 @@ export async function getEventById(id: string) {
 - Redireciona para `/unauthorized` em `401` quando há sessão ativa
 - Usa o `env` validado via Zod para obter a URL base
 
+### Regra para leituras e mutações
+
+- Listagens interativas devem usar `client.ts`, `fetchClient` e TanStack Query.
+- Leituras em `server.ts` são usadas somente quando o dado precisa ser obtido
+  em Server Component, durante a renderização no servidor ou em uma fronteira
+  exclusivamente server-side.
+- Toda mutação `POST`, `PUT`, `PATCH` ou `DELETE` deve ser uma Server Action em
+  `actions.ts`, usando `fetchServer`.
+- Client Components executam mutações exclusivamente pelo hook
+  `useServerAction`.
+- O formulário ou componente dono da ação mantém o `useServerAction`; a
+  listagem apenas lê dados e abre as ações disponíveis.
+
 ### Tipos de resposta
 
 ```ts
@@ -277,7 +288,19 @@ interface ApiResponseError {
 
 ## Domínios
 
-Cada entidade de negócio possui sua própria pasta em `src/domains/[entidade]/` com os seguintes arquivos:
+Cada entidade atendida pela API possui sua própria pasta em
+`src/domains/[entidade]/`. Essa pasta é a fronteira da comunicação com a API,
+não um destino genérico para toda lógica relacionada à funcionalidade.
+
+Devem permanecer no domínio somente requests, tipos do contrato, construtores
+de rota e helpers usados diretamente para montar, interpretar ou normalizar
+requests e responses. Auxiliares de apresentação, formatação, mapas, tabelas ou
+estado de componentes não pertencem ao domínio. Se usados por uma única rota ou
+componente, devem ficar em um `helpers.ts` próximo ao consumidor; se forem
+realmente compartilhados por múltiplos consumidores, devem ficar em
+`src/utils`.
+
+Os arquivos previstos são:
 
 | Arquivo      | Responsabilidade                                                    |
 | ------------ | ------------------------------------------------------------------- |
@@ -286,6 +309,7 @@ Cada entidade de negócio possui sua própria pasta em `src/domains/[entidade]/`
 | `server.ts`  | Funções de leitura para Server Components (usa `fetchServer`)       |
 | `actions.ts` | Server Actions para mutações (POST, PUT, DELETE) com `"use server"` |
 | `enums.ts`   | Enumerações específicas do domínio                                  |
+| `routes.ts`  | Construtores de caminhos usados pelas requests                      |
 
 ### Exemplo: criando um novo domínio
 
@@ -449,11 +473,53 @@ const {
 
 ### Invalidar/refazer queries após mutação
 
-```ts
-import { refetchQuery } from "@/lib/tanstack-query/methods";
-import { queryKey } from "@/lib/tanstack-query/keys";
+Nunca chame `queryClient.invalidateQueries` ou `queryClient.refetchQueries`
+direto nem use `useQueryClient` em componentes. Use as funções de
+`src/lib/tanstack-query/methods.ts`, sempre com as chaves de `queryKeys`:
 
-await refetchQuery([queryKey.events.lists()]);
+```ts
+import { invalidateQuery, refetchQuery } from "@/lib/tanstack-query/methods";
+import { queryKeys } from "@/lib/tanstack-query/keys";
+
+await invalidateQuery(queryKeys.events.all);
+await refetchQuery(queryKeys.events.lists());
+```
+
+Em mutações, prefira as opções `invalidateQueries` e `refetchQueries` do
+`useServerAction`, que já chamam essas funções.
+
+### Regras de dados
+
+| Situação                        | Use                                                                | Não use                                  |
+| ------------------------------- | ------------------------------------------------------------------ | ---------------------------------------- |
+| Mutação (POST/PUT/PATCH/DELETE) | Server Action em `actions.ts` + `useServerAction`                  | `useMutation` direto, `fetch` no cliente |
+| Leitura no cliente              | `useQuery` de `@/hooks/use-query` / `usePaginatedList`             | `useQuery` de `@tanstack/react-query`    |
+| Atualizar cache                 | `invalidateQuery` / `refetchQuery` de `lib/tanstack-query/methods` | `useQueryClient().invalidateQueries`     |
+| Chave de query                  | `queryKeys.[recurso].all/lists/list/details/detail`                | Arrays escritos à mão (`["events", id]`) |
+
+- Desestruture o resultado no próprio `useQuery`, renomeando `data` para o
+  significado do domínio: `const { data: event, isLoading } = useQuery(...)`.
+- Após uma mutação, invalide `queryKeys.[recurso].all`: isso atualiza listas e
+  detalhes do recurso de uma vez.
+- Somente `src/hooks/use-query.ts`, `src/hooks/use-server-action.ts`,
+  `src/hooks/use-paginated-list.ts`, `src/lib/tanstack-query/` e
+  `src/providers/` importam diretamente de `@tanstack/react-query`. Garanta isso
+  no ESLint com `no-restricted-imports`:
+
+```js
+{
+  files: ["src/**/*.{ts,tsx}"],
+  ignores: ["src/hooks/**", "src/lib/tanstack-query/**", "src/providers/**"],
+  rules: {
+    "no-restricted-imports": ["error", {
+      paths: [{
+        name: "@tanstack/react-query",
+        importNames: ["useQuery", "useMutation", "useQueryClient"],
+        message: "Use useQuery/useServerAction de @/hooks e as funções de @/lib/tanstack-query/methods.",
+      }],
+    }],
+  },
+}
 ```
 
 ---
@@ -479,6 +545,38 @@ const { mutateAsync, isPending } = useServerAction<Event, CreateEvent>({
   // successMessage e errorMessage são opcionais; por padrão usa a mensagem retornada pela API
 });
 ```
+
+### Padrão para formulários de edição
+
+Desestruture somente o que o formulário usa:
+
+```tsx
+const {
+  control,
+  handleSubmit,
+  formState: { isDirty, isSubmitting },
+} = useForm<UpdateEvent>({
+  defaultValues: {
+    ...getEventDefaultValues(event),
+    date: toDateInput(event.date),
+  },
+});
+```
+
+Em edições, o botão de envio deve permanecer desabilitado enquanto não houver
+alterações ou enquanto a ação estiver em andamento:
+
+```tsx
+<Button disabled={!isDirty || isSubmitting} loading={isSubmitting}>
+  Salvar alterações
+</Button>
+```
+
+Use spread somente quando as estruturas forem compatíveis. Entidades completas
+da API podem conter ID, auditoria e relações que não pertencem ao payload do
+formulário; nesses casos, use um helper próximo ao formulário para selecionar
+os campos editáveis. Mapeamentos extensos de opções também devem sair do JSX e
+ir para `helpers.ts` quando isso melhorar leitura ou reutilização.
 
 ## Gerenciamento de Estado Local Persistente (Zustand + LocalStorage)
 
@@ -585,6 +683,67 @@ O `globals.css` inclui breakpoints globais de fonte:
 - Componentes: `PascalCase` (ex: `EventsList`, `CanServer`)
 - Constantes e enums: `PascalCase` para o enum, `camelCase` para variáveis
 
+### Organização por contexto
+
+O código deve ser limpo, modular e separado por responsabilidade. As regras
+abaixo valem para rotas, componentes compartilhados e utilitários.
+
+**1. Componente cresceu? Ganha uma pasta.** Um componente começa como um único
+arquivo. Quando fica grande demais ou passa a ter subcomponentes, ele vira uma
+pasta com o mesmo nome, com um `index.tsx` como ponto de entrada:
+
+```
+map/
+├── components/
+│   ├── controls/
+│   │   ├── zoom.tsx
+│   │   └── layers.tsx
+│   ├── header/
+│   │   ├── index.tsx
+│   │   └── search.tsx
+│   └── vehicle/
+│       ├── index.tsx
+│       ├── marker.tsx
+│       └── popup.tsx
+├── helpers.ts                  # Constantes, mocks e tipos usados só no mapa
+├── loading.tsx                 # Skeleton do mapa
+└── index.tsx                   # Componente principal (ponto de entrada)
+```
+
+Quem importa continua usando `@/…/map`, sem conhecer a estrutura interna.
+
+**2. `helpers.ts` guarda o que é local ao contexto.** Constantes, mocks, tipos,
+schemas e funções auxiliares usados apenas dentro de uma pasta ficam em um
+`helpers.ts` (ou `helpers.tsx`, quando retornam JSX, como colunas de tabela)
+nessa mesma pasta. Não exporte nada de um `helpers.ts` para fora do seu
+contexto: se outro módulo precisar, o código deve subir para `src/utils`,
+`src/components` ou para o domínio.
+
+**3. `utils/` é separado por assunto.** Cada arquivo reúne utilidades de um
+único tema, e funções novas entram no arquivo do seu tema:
+
+| Arquivo    | Conteúdo                                          |
+| ---------- | ------------------------------------------------- |
+| `text.ts`  | Tudo de texto: capitalização, slug, truncamento…  |
+| `date.ts`  | Tudo de data: formatação, conversões, intervalos… |
+| `mask.ts`  | Máscaras de input                                 |
+| `array.ts` | Agrupamento, ordenação e utilidades de listas     |
+
+Não crie arquivos genéricos como `utils.ts`, `helpers/index.ts` ou `common.ts`.
+
+**4. Onde cada coisa fica.**
+
+| O que é                                    | Onde fica                                            |
+| ------------------------------------------ | ---------------------------------------------------- |
+| Usado por um único componente/rota         | Na pasta do consumidor (`components/`, `helpers.ts`) |
+| Componente reutilizado por vários módulos  | `src/components/[nome]/`                             |
+| Função pura reutilizada por vários módulos | `src/utils/[assunto].ts`                             |
+| Request, contrato e enum da API            | `src/domains/[entidade]/`                            |
+
+**5. Arquivos pequenos e com um propósito.** Prefira vários arquivos curtos com
+nomes claros (`create.tsx`, `table.tsx`, `marker.tsx`) a um único arquivo com
+muitos componentes internos.
+
 ### Imports
 
 Use sempre o alias `@/` para imports absolutos:
@@ -606,6 +765,12 @@ import { fetchServer } from "../../api/server";
 | Mutações                  | `domains/[entidade]/actions.ts` | `"use server"`, chamado via `useServerAction` |
 | Lógica de UI              | `app/[rota]/components/`        | Componentes específicos da página             |
 | Componentes reutilizáveis | `components/`                   | Sem lógica de domínio                         |
+
+### Testes sob demanda
+
+Não crie arquivos de teste permanentes sem solicitação explícita. Quando um
+teste temporário for útil para validar uma implementação, remova-o antes de
+finalizar a tarefa.
 
 ### Formatação
 
