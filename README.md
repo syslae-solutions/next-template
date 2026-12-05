@@ -199,8 +199,30 @@ app/(private)/[modulo]/
 └── page.tsx
 ```
 
-Rotas filhas (`[id]/`, `create/`, `[id]/update/`) seguem o mesmo formato: um
-`page.tsx`, um `loading.tsx` quando necessário e uma pasta `components/` própria.
+Quando o módulo tem páginas internas (detalhe, criação, edição), a listagem
+vai para um route group `(list)` e cada página ganha sua pasta, todas com o
+mesmo formato (`page.tsx`, `loading.tsx` quando necessário e `components/`
+próprio):
+
+```
+app/(private)/users/
+├── (list)/
+│   ├── components/
+│   │   ├── table.tsx
+│   │   └── helpers.tsx
+│   └── page.tsx                # /users
+├── [id]/
+│   ├── components/
+│   ├── page.tsx                # /users/[id]
+│   └── update/
+│       ├── components/
+│       └── page.tsx            # /users/[id]/update
+├── create/
+│   ├── components/
+│   └── page.tsx                # /users/create
+└── components/                 # Só o que é compartilhado entre as páginas do módulo
+```
+
 Veja as regras completas em [Organização por contexto](#organização-por-contexto).
 
 ---
