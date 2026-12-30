@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Github, ArrowRight } from "lucide-react";
+import { ArrowRight, Github, LogIn } from "lucide-react";
 import Link from "next/link";
 
 export function Hero() {
@@ -33,6 +33,12 @@ export function Hero() {
         {/* CTA buttons */}
         <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <Button asChild size="lg" className="gap-2">
+            <Link href="/login">
+              <LogIn className="h-4 w-4" />
+              Entrar
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="lg" className="gap-2">
             <Link
               href="https://github.com/syslae-solutions/next-template"
               target="_blank"

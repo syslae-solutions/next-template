@@ -3,31 +3,33 @@
 import { ControlledInput } from "@/components/form/controllers/controlled-input";
 import { ControlledSelect } from "@/components/form/controllers/controlled-select";
 import { Button } from "@/components/ui/button";
-import { Role } from "@/domains/auth/enums";
+
 import { createUser } from "@/domains/users/actions";
 import { CreateUser, User } from "@/domains/users/types";
 import { useServerAction } from "@/hooks/use-server-action";
 import { queryKeys } from "@/lib/tanstack-query/keys";
 import { useForm } from "react-hook-form";
-import { roleOptions } from "./helpers";
+import { useRoleOptions } from "./helpers";
 
 interface CreateUserFormProps {
   onSuccess?: () => void;
 }
 
 export function CreateUserForm({ onSuccess }: CreateUserFormProps) {
+  const { enabled, roleOptions, isLoading, isError } = useRoleOptions();
   const { control, handleSubmit } = useForm<CreateUser>({
     defaultValues: {
       name: "",
       email: "",
       phone: "",
       password: "",
-      role: Role.member,
+      roleId: "none",
     },
   });
 
   const { mutateAsync, isPending } = useServerAction<User, CreateUser>({
-    mutationFn: createUser,
+    mutationFn: ({ roleId, ...data }) =>
+      createUser({ ...data, roleId: roleId === "none" ? null : roleId }),
     successMessage: "Usuário cadastrado com sucesso.",
     onSuccess: () => onSuccess?.(),
     invalidateQueries: [queryKeys.users.all],
@@ -71,15 +73,21 @@ export function CreateUserForm({ onSuccess }: CreateUserFormProps) {
         }}
       />
 
-      <ControlledSelect
-        control={control}
-        name="role"
-        label="Perfil de usuário"
-        placeholder="Selecione o perfil"
-        options={roleOptions}
-        rules={{ required: "Perfil é obrigatório." }}
-        className="w-full"
-      />
+      {enabled &&
+        (isError ? (
+          <p>Não foi possível carregar os cargos.</p>
+        ) : (
+          <ControlledSelect
+            control={control}
+            name="roleId"
+            label="Cargo"
+            placeholder="Selecione o cargo"
+            options={roleOptions}
+            loading={isLoading}
+            disabled={isLoading}
+            className="w-full"
+          />
+        ))}
 
       <ControlledInput
         control={control}

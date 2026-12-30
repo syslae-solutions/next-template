@@ -383,7 +383,7 @@ A autenticação é feita via **NextAuth.js v4** com `CredentialsProvider`, util
 
 - **Duração da sessão:** 7 dias
 - **Página de login:** `/login`
-- **Informações na sessão:** `id`, `email`, `name`, `role`, `permissions`, `token` (JWT da API)
+- **Informações na sessão:** `id`, `email`, `name`, `permissions`, `token` (JWT da API)
 
 ### Acessar a sessão
 
@@ -401,7 +401,7 @@ const { data: session } = useSession();
 
 ### Extensão de tipos
 
-O arquivo `src/types/next-auth.d.ts` estende os tipos padrão da sessão para incluir `role`, `permissions` e `token`. Ao adicionar novos campos ao token JWT, atualize este arquivo.
+O arquivo `src/types/next-auth.d.ts` estende os tipos padrão da sessão para incluir `permissions` e `token`. Ao adicionar novos campos ao token JWT, atualize este arquivo.
 
 ---
 
@@ -418,7 +418,7 @@ Use os componentes `<CanServer>` e `<CanClient>` para renderização condicional
 import { CanServer } from "@/components/can/server";
 import { Permission } from "@/domains/auth/enums";
 
-<CanServer permission={Permission.createEvents}>
+<CanServer permission={Permission.createUser}>
   <Button>Criar evento</Button>
 </CanServer>;
 
@@ -426,7 +426,7 @@ import { Permission } from "@/domains/auth/enums";
 import { CanClient } from "@/components/can/client";
 
 <CanClient
-  permission={Permission.deleteEvents}
+  permission={Permission.deleteUser}
   fallback={<span>Sem acesso</span>}
 >
   <DeleteButton />
@@ -815,3 +815,9 @@ pnpm format:fix    # corrige
 | `pnpm lint`       | Executa o ESLint                                   |
 | `pnpm format`     | Verifica a formatação com Prettier                 |
 | `pnpm format:fix` | Corrige a formatação com Prettier                  |
+
+## Cargos e permissões por tenant
+
+Cada usuário pode ter um cargo. Sem cargo, não há acesso aos módulos protegidos. O seed cria o cargo editável Administrador com todas as permissões. O nome do cargo não concede acesso.
+
+Cadastre um cargo em Cargos, selecione as permissões e atribua-o em Usuários. Para atribuir cargos na edição, selecione Editar e Atribuir cargos em Usuários. As telas incluem a visualização dos módulos correspondentes ao salvar. A API valida o acesso atual a cada requisição. Para atualizar os menus, entre novamente.

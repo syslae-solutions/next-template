@@ -1,8 +1,9 @@
+import type { Permission } from "./enums";
 import { User } from "../users/types";
 
 export interface Auth {
   token: string;
-  user: User;
+  user: User & { permissions: Permission[] };
 }
 
 export interface Credentials {

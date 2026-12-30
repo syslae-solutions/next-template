@@ -1,5 +1,4 @@
 import { login } from "@/domains/auth/actions";
-import { Permission, Role } from "@/domains/auth/enums";
 import type { NextAuthOptions } from "next-auth";
 import { getServerSession as getSession } from "next-auth/next";
 import CredentialsProvider from "next-auth/providers/credentials";
@@ -21,14 +20,12 @@ export const authOptions: NextAuthOptions = {
           email: credentials.email,
           password: credentials.password,
         });
-        const permissions =
-          auth.user.role === Role.admin ? [Permission.all] : [];
+        const permissions = auth.user.permissions ?? [];
 
         return {
           id: auth.user.id,
           email: auth.user.email,
           name: auth.user.name,
-          role: auth.user.role,
           permissions,
           token: auth.token,
         };
@@ -41,7 +38,6 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         token.email = user.email;
         token.name = user.name;
-        token.role = user.role;
         token.permissions = user.permissions;
         token.token = user.token;
       }
@@ -52,7 +48,6 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id;
         session.user.email = token.email;
         session.user.name = token.name;
-        session.user.role = token.role;
         session.user.permissions = token.permissions;
         session.user.token = token.token;
       }

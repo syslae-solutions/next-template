@@ -9,7 +9,7 @@ import { useServerAction } from "@/hooks/use-server-action";
 import { queryKeys } from "@/lib/tanstack-query/keys";
 import { useSession } from "next-auth/react";
 import { useForm } from "react-hook-form";
-import { roleOptions } from "./helpers";
+import { useRoleOptions } from "./helpers";
 
 interface UpdateUserFormProps {
   user: User;
@@ -19,21 +19,29 @@ interface UpdateUserFormProps {
 export function UpdateUserForm({ user, onSuccess }: UpdateUserFormProps) {
   const { data: session } = useSession();
   const isCurrentUser = session?.user.id === user.id;
-  const { control, handleSubmit, formState: { isDirty } } = useForm<UpdateUser>({
+  const { enabled, roleOptions, isLoading, isError } = useRoleOptions();
+  const {
+    control,
+    handleSubmit,
+    formState: { isDirty },
+  } = useForm<UpdateUser>({
     defaultValues: {
       name: user.name,
       email: user.email,
       phone: user.phone,
       password: "",
-      role: user.role,
+      roleId: user.roleId ?? "none",
     },
   });
 
   const { mutateAsync, isPending } = useServerAction({
     mutationFn: (values: UpdateUser) => {
-      const { password, ...data } = values;
+      const { password, roleId, ...data } = values;
       const body: UpdateUser = {
         ...data,
+        ...(enabled && !isCurrentUser
+          ? { roleId: roleId === "none" ? null : roleId }
+          : {}),
         ...(password ? { password } : {}),
       };
       return updateUser(user.id, body);
@@ -81,16 +89,22 @@ export function UpdateUserForm({ user, onSuccess }: UpdateUserFormProps) {
         }}
       />
 
-      <ControlledSelect
-        control={control}
-        name="role"
-        label="Perfil de usuário"
-        placeholder="Selecione o perfil"
-        options={roleOptions}
-        disabled={isCurrentUser}
-        rules={{ required: "Perfil é obrigatório." }}
-        className="w-full"
-      />
+      {enabled &&
+        !isCurrentUser &&
+        (isError ? (
+          <p>Não foi possível carregar os cargos.</p>
+        ) : (
+          <ControlledSelect
+            control={control}
+            name="roleId"
+            label="Cargo"
+            placeholder="Selecione o cargo"
+            options={roleOptions}
+            loading={isLoading}
+            disabled={isLoading}
+            className="w-full"
+          />
+        ))}
 
       <ControlledInput
         control={control}

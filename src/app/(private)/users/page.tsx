@@ -7,7 +7,7 @@ import { UsersTable } from "./components/list/table";
 export default function UsersPage() {
   return (
     <CanServer
-      permission={Permission.all}
+      permission={Permission.viewUsers}
       fallback={
         <Alert variant="destructive">
           <ShieldAlert />

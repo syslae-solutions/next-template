@@ -1,4 +1,4 @@
-import { Role } from "@/domains/auth/enums";
+import type { Permission } from "@/domains/auth/enums";
 
 export interface User {
   id: string;
@@ -6,7 +6,8 @@ export interface User {
   name: string;
   email: string;
   phone: string;
-  role: Role;
+  roleId: string | null;
+  role: { id: string; name: string; permissions: Permission[] } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -16,7 +17,7 @@ export interface CreateUser {
   email: string;
   phone: string;
   password: string;
-  role: Role;
+  roleId?: string | null;
 }
 
 export type UpdateUser = Partial<CreateUser>;

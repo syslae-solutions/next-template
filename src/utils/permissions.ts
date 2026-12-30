@@ -1,5 +1,40 @@
 import { Permission } from "@/domains/auth/enums";
 
+export const permissionsModules = [
+  {
+    name: "users",
+    label: "Usuários",
+    permissions: [
+      { value: Permission.viewUsers, label: "Visualizar" },
+      { value: Permission.createUser, label: "Criar" },
+      { value: Permission.updateUser, label: "Editar" },
+      { value: Permission.deleteUser, label: "Excluir" },
+      { value: Permission.assignRole, label: "Atribuir cargos" },
+    ],
+  },
+  {
+    name: "roles",
+    label: "Cargos",
+    permissions: [
+      { value: Permission.viewRoles, label: "Visualizar" },
+      { value: Permission.createRole, label: "Criar" },
+      { value: Permission.updateRole, label: "Editar" },
+      { value: Permission.deleteRole, label: "Excluir" },
+    ],
+  },
+];
+
+export function completePermissions(selected: Permission[]) {
+  const permissions = new Set(selected);
+  if (permissions.has(Permission.assignRole))
+    permissions.add(Permission.viewRoles);
+  for (const group of permissionsModules) {
+    if (group.permissions.some((item) => permissions.has(item.value)))
+      permissions.add(group.permissions[0].value);
+  }
+  return [...permissions];
+}
+
 export const routePermissionsMap = {
   "/users": {
     view: Permission.viewUsers,
@@ -7,11 +42,11 @@ export const routePermissionsMap = {
     update: Permission.updateUser,
     delete: Permission.deleteUser,
   },
-  "/events": {
-    view: Permission.viewEvents,
-    create: Permission.createEvents,
-    update: Permission.updateEvents,
-    delete: Permission.deleteEvents,
+  "/roles": {
+    view: Permission.viewRoles,
+    create: Permission.createRole,
+    update: Permission.updateRole,
+    delete: Permission.deleteRole,
   },
 };
 
@@ -32,38 +67,10 @@ export function hasPermission(
   userPermissions: Permission[] = [],
   permission: Permission
 ): boolean {
-  return (
-    userPermissions.includes(Permission.all) ||
-    userPermissions.includes(permission)
-  );
+  return userPermissions.includes(permission);
 }
 
-export const permissionsModules = [
-  {
-    name: "users",
-    label: "Usuários",
-    permissions: [
-      { value: Permission.viewUsers, label: "Visualizar" },
-      { value: Permission.createUser, label: "Criar" },
-      { value: Permission.updateUser, label: "Editar" },
-      { value: Permission.deleteUser, label: "Excluir" },
-    ],
-  },
-  {
-    name: "events",
-    label: "Eventos",
-    permissions: [
-      { value: Permission.viewEvents, label: "Visualizar" },
-      { value: Permission.createEvents, label: "Criar" },
-      { value: Permission.updateEvents, label: "Editar" },
-      { value: Permission.deleteEvents, label: "Excluir" },
-    ],
-  },
-];
-
 export function getPermissionModules(userPermissions: Permission[]) {
-  if (userPermissions.includes(Permission.all)) return permissionsModules;
-
   return permissionsModules
     .map((module) => ({
       ...module,
